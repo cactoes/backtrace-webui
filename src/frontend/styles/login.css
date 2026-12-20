@@ -127,6 +127,8 @@ body {
     border-color: transparent;
     color: var(--muted);
     font-size: 13px;
+    background: none;
+    margin-bottom: -12px;
 }
 
 .back-icon {
