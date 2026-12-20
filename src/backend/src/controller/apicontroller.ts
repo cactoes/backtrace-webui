@@ -209,7 +209,7 @@ export default class ApiController implements AbstractController {
         }
 
         return new response_builder()
-            .set_header("Set-Cookie", `token=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=86400`)
+            .set_cookie(`token=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=86400`)
             .set_payload({ token });
     }
 

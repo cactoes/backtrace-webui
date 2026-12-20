@@ -1,6 +1,9 @@
 import * as Bun from "bun";
 import { response_builder } from "./response_builder";
+import { ALLOWED_ORIGIN, preflight_response, with_cors } from "./cors";
 import { get_certs } from "./manager/data_manager";
+
+const STATE_CHANGING_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
 
 export class BunRouter {
     public routes: { [key: string]: { [m: string ]: (req: Bun.BunRequest<any>) => Promise<Response> } }[] = [];
@@ -15,8 +18,9 @@ export class BunRouter {
 
         this.routes.push({
             [url]: {
-                [method]: async (req: any) => await callback(req)
-            }
+                [method]: async (req: any) => await callback(req),
+                OPTIONS: async () => preflight_response()
+            } as any
         });
     }
 
@@ -24,8 +28,17 @@ export class BunRouter {
         return async (req: any) => {
             // if (process.env.IS_PRODUCTION != "true")
             //     console.log(`[log]: ${req.method.padEnd(4)} \"${req.url}\"`);
+            if (STATE_CHANGING_METHODS.includes(req.method)) {
+                const origin = req.headers.get("origin");
+                if (origin && origin !== ALLOWED_ORIGIN) {
+                    return with_cors(new response_builder(403)
+                        .set_message("error: origin not allowed")
+                        .build());
+                }
+            }
+
             const result = await callback(req);
-            return result instanceof Response ? result : result.build();
+            return with_cors(result instanceof Response ? result : result.build());
         }
     }
 
@@ -77,7 +90,7 @@ export default class bun_server {
             routes: { ...this.routes },
             async error(error) {
                 console.log(`unexcpected server error: ${error.message}`);
-                return new Response(`unexcpected server error: ${error.message}`, { status: 500 });
+                return with_cors(new Response(`unexcpected server error: ${error.message}`, { status: 500 }));
             },
             tls: {
                 ...(this.use_certs && { ...get_certs() })

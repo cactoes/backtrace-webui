@@ -9,9 +9,9 @@
  */
 export class response_builder<T extends Object | Array<any>> {
     private body = { "message": "", "error": false, payload: {} };
-    private headers: { [key:string]: string } = {
+    private headers: Headers = new Headers({
         "Content-Type": "application/json",
-    };
+    });
 
     /**
      * @brief           simple constructor that only sets the status code
@@ -21,7 +21,15 @@ export class response_builder<T extends Object | Array<any>> {
     constructor(private status: number = 200) {}
 
     public set_header(name: string, value: string): response_builder<T> {
-        this.headers[name] = value;
+        this.headers.set(name, value);
+        return this;
+    }
+
+    /**
+     * @brief   appends a Set-Cookie header (multiple cookies supported)
+     */
+    public set_cookie(value: string): response_builder<T> {
+        this.headers.append("Set-Cookie", value);
         return this;
     }
 
