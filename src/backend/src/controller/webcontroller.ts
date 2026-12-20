@@ -1,4 +1,4 @@
-import { check_permissions, get_user_from_token, permissions_t } from "@backend/manager/account_manager";
+import { check_permissions, get_user_from_token, get_token_from_cookie, permissions_t } from "@backend/manager/account_manager";
 import { resolve_web_file } from "@backend/manager/data_manager";
 import { BunRouter } from "@backend/server";
 import AbstractController from "./abstract_controller";
@@ -64,7 +64,7 @@ export default class WebController implements AbstractController {
             return Response.redirect("/404");
 
         let user_permissions = 0;
-        const result = await get_user_from_token(req.headers.get("cookie")?.slice("token=".length) || "");
+        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
         if (result)
             user_permissions = result.permissions;
 
@@ -88,7 +88,7 @@ export default class WebController implements AbstractController {
             return Response.redirect("/404");
 
         let user_permissions = 0;
-        const result = await get_user_from_token(req.headers.get("cookie")?.slice("token=".length) || "");
+        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
         if (result)
             user_permissions = result.permissions;
 

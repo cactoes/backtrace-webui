@@ -14,7 +14,7 @@
             <button type="button" class="back-icon animated fade_in delay05" onclick="history.back()">
                 <i class="fa-solid fa-angle-left"></i>
             </button>
-            <div class="form animated fade_in_up">
+            <div class="form animated fade_in_up" id="login-form">
                 <div class="name">Backtrace</div>
                 <h2>Sign in</h2>
                 <p>Username</p>
@@ -22,6 +22,12 @@
                 <p>Password</p>
                 <input type="password" name="password" id="input#password" placeholder="********">
                 <button type="button" id="button#submit">Submit</button>
+            </div>
+            <div class="form animated fade_in_up" id="delirium-return" hidden>
+                <div class="name">Backtrace</div>
+                <h2>Signed in</h2>
+                <a id="delirium-return-link" class="action-link" href="#">Return to Delirium</a>
+                <a class="secondary-link" href="https://cactoes.xyz/home">Open Backtrace in browser</a>
             </div>
         </div>
     </body>

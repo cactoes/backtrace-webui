@@ -97,6 +97,38 @@ body {
     transform: translateY(-2px);
 }
 
+.form a {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+
+    margin-top: 6px;
+    padding: 10px 12px;
+
+    border: 1px solid var(--border);
+    border-radius: 10px;
+
+    background: rgba(255,255,255,0.03);
+    color: var(--text);
+
+    text-align: center;
+    text-decoration: none;
+
+    transition: background .2s ease, transform .2s ease;
+}
+
+.form a:hover,
+.form a:active {
+    background: var(--hover);
+    transform: translateY(-2px);
+}
+
+.form a.secondary-link {
+    border-color: transparent;
+    color: var(--muted);
+    font-size: 13px;
+}
+
 .back-icon {
     width: 36px;
     height: 36px;

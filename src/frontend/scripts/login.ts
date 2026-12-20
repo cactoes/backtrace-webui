@@ -1,5 +1,8 @@
 import { element, util, jwt } from "./global.js";
 
+const params = new URLSearchParams(window.location.search);
+const delirium_state = params.get("app") == "delirium" ? (params.get("state") || "") : undefined;
+
 async function submit_callback() {
     const username_input = element.get<HTMLInputElement>("input#username");
     const password_input = element.get<HTMLInputElement>("input#password");
@@ -26,7 +29,23 @@ async function submit_callback() {
 
     jwt.set(result.payload!.token);
 
-    window.location.href = "/home";
+    if (delirium_state === undefined) {
+        window.location.href = "/home";
+        return;
+    }
+
+    const code_result = await util.make_api_call<{ code: string }>("POST", "/account/auth/code", undefined, undefined, false);
+    const code = code_result && !code_result.error ? code_result.payload?.code : undefined;
+
+    if (!code) {
+        element.get<HTMLInputElement>("input#username").classList.add("error");
+        element.get<HTMLInputElement>("input#password").classList.add("error");
+        return;
+    }
+
+    element.get<HTMLAnchorElement>("delirium-return-link").href = `delirium://auth?code=${encodeURIComponent(code)}&state=${encodeURIComponent(delirium_state)}`;
+    element.get<HTMLElement>("login-form").hidden = true;
+    element.get<HTMLElement>("delirium-return").hidden = false;
 }
 
 function remove_error(event: Event) {

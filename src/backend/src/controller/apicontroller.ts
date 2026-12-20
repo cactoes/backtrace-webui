@@ -1,4 +1,4 @@
-import { get_user_from_token, check_permissions, login_user, JWTManager, register_user, permissions_t, get_user_from_uuid, save_user } from "@backend/manager/account_manager";
+import { get_user_from_token, check_permissions, login_user, JWTManager, register_user, permissions_t, get_user_from_uuid, save_user, get_token_from_cookie, create_auth_code, exchange_auth_code } from "@backend/manager/account_manager";
 import { get_file_with_lock, save_pfp } from "@backend/manager/data_manager";
 import { get_all_server_details, probe_remote, make_remote_request, get_server_details, make_remote_request_raw } from "@backend/manager/proxy_manager";
 import { response_builder } from "@backend/response_builder";
@@ -16,7 +16,7 @@ export default class ApiController implements AbstractController {
     }
 
     private async services_list(req: Bun.BunRequest<"/services/list">) {
-        const result = await get_user_from_token(req.headers.get("cookie")?.slice("token=".length) || "");
+        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
         
         if (result == undefined) {
             return new response_builder(401)
@@ -35,7 +35,7 @@ export default class ApiController implements AbstractController {
     }
 
     private async account_upload_pfp(req: Bun.BunRequest<"/account/upload/pfp">) {
-        const user = await get_user_from_token(req.headers.get("cookie")?.slice("token=".length) || "");
+        const user = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
         if (!user) {
             return new response_builder(400)
                 .set_message("error: token was invalid");
@@ -55,7 +55,7 @@ export default class ApiController implements AbstractController {
     }
 
     private async account_update(req: Bun.BunRequest<"/account/update">) {
-        const user = await get_user_from_token(req.headers.get("cookie")?.slice("token=".length) || "");
+        const user = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
         if (!user) {
             return new response_builder(400)
                 .set_message("error: token was invalid");
@@ -102,7 +102,7 @@ export default class ApiController implements AbstractController {
 
     private async account_check_permissions(req: Bun.BunRequest<"/account/check/permissions">) {
         const body = await get_body<{ permissions: number }>(req);
-        const result = await get_user_from_token(req.headers.get("cookie")?.slice("token=".length) || "");
+        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
         if (!result) {
             return new response_builder(400)
                 .set_message("error: token was invalid");
@@ -113,7 +113,7 @@ export default class ApiController implements AbstractController {
     }
 
     private async account_public_me(req: Bun.BunRequest<"/account/public/me">) {
-        const result = await get_user_from_token(req.headers.get("cookie")?.slice("token=".length) || "");
+        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
         if (!result) {
             return new response_builder(400)
                 .set_message("error: token was invalid");
@@ -213,6 +213,31 @@ export default class ApiController implements AbstractController {
             .set_payload({ token });
     }
 
+    private async account_auth_code(req: Bun.BunRequest<"/account/auth/code">) {
+        const user = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
+        if (!user) {
+            return new response_builder(401)
+                .set_message("error: token was invalid");
+        }
+
+        return new response_builder()
+            .set_payload({ code: create_auth_code(user.uuid) });
+    }
+
+    private async account_auth_exchange(req: Bun.BunRequest<"/account/auth/exchange">) {
+        const body = await get_body<{ code: string }>(req).catch(() => undefined);
+        const token = body?.code ? await exchange_auth_code(body.code) : undefined;
+
+        if (!token) {
+            return new response_builder(400)
+                .set_message("error: code was invalid");
+        }
+
+        return new response_builder()
+            .set_cookie(`token=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=86400`)
+            .set_payload({ token });
+    }
+
     private async account_register(req: Bun.BunRequest<"/account/register">) {
         const body = await get_body<{ username: string, password: string, key: string }>(req);
         const token = await register_user(body.username || "", body.password || "", body.key || "");
@@ -227,7 +252,7 @@ export default class ApiController implements AbstractController {
     }
 
     private async lists(req: Bun.BunRequest<"/lists">) {
-        const result = await get_user_from_token(req.headers.get("cookie")?.slice("token=".length) || "");
+        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
         if (!result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
@@ -264,7 +289,7 @@ export default class ApiController implements AbstractController {
     }
 
     private async lists_anime(req: Bun.BunRequest<"/lists/anime">) {
-        const result = await get_user_from_token(req.headers.get("cookie")?.slice("token=".length) || "");
+        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
         if (!result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
@@ -305,7 +330,7 @@ export default class ApiController implements AbstractController {
     }
 
     private async lists_anime_delete(req: Bun.BunRequest<"/lists/anime">) {
-        const result = await get_user_from_token(req.headers.get("cookie")?.slice("token=".length) || "");
+        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
         if (!result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
@@ -341,7 +366,7 @@ export default class ApiController implements AbstractController {
     }
 
     private async lists_anime_create(req: Bun.BunRequest<"/lists/anime/create">) {
-        const result = await get_user_from_token(req.headers.get("cookie")?.slice("token=".length) || "");
+        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
         if (!result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
@@ -381,7 +406,7 @@ export default class ApiController implements AbstractController {
     }
 
     private async lists_manga(req: Bun.BunRequest<"/lists/manga">) {
-        const result = await get_user_from_token(req.headers.get("cookie")?.slice("token=".length) || "");
+        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
         if (!result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
@@ -422,7 +447,7 @@ export default class ApiController implements AbstractController {
     }
 
     private async lists_manga_delete(req: Bun.BunRequest<"/lists/manga">) {
-        const result = await get_user_from_token(req.headers.get("cookie")?.slice("token=".length) || "");
+        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
         if (!result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
@@ -458,7 +483,7 @@ export default class ApiController implements AbstractController {
     }
 
     private async lists_manga_create(req: Bun.BunRequest<"/lists/manga/create">) {
-        const result = await get_user_from_token(req.headers.get("cookie")?.slice("token=".length) || "");
+        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
         if (!result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
@@ -519,7 +544,7 @@ export default class ApiController implements AbstractController {
     }
 
     private async all_shows(req: Bun.BunRequest<"/shows">) {
-        const result = await get_user_from_token(req.headers.get("cookie")?.slice("token=".length) || "");
+        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
         if (!result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
@@ -542,7 +567,7 @@ export default class ApiController implements AbstractController {
     }
 
     private async video(req: Bun.BunRequest<"/video/*">) {
-        const result = await get_user_from_token(req.headers.get("cookie")?.slice("token=".length) || "");
+        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
         if (!result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
@@ -581,7 +606,7 @@ export default class ApiController implements AbstractController {
     }
 
     private async subs(req: Bun.BunRequest<"/subs/*">) {
-        const result = await get_user_from_token(req.headers.get("cookie")?.slice("token=".length) || null);
+        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
         if (!result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
@@ -603,7 +628,7 @@ export default class ApiController implements AbstractController {
     }
 
     private async egg_inc_me(req: Bun.BunRequest<"/egg-inc/me">) {
-        const result = await get_user_from_token(req.headers.get("cookie")?.slice("token=".length) || null);
+        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
         if (!result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
@@ -642,6 +667,8 @@ export default class ApiController implements AbstractController {
         router.post("/account/check/permissions", this.account_check_permissions.bind(this));
         router.get("/account/public/me", this.account_public_me.bind(this));
         router.post("/account/login", this.account_login.bind(this));
+        router.post("/account/auth/code", this.account_auth_code.bind(this));
+        router.post("/account/auth/exchange", this.account_auth_exchange.bind(this));
         router.get("/lists", this.lists.bind(this));
         router.post("/lists/anime", this.lists_anime.bind(this));
         router.post("/lists/anime/create", this.lists_anime_create.bind(this));

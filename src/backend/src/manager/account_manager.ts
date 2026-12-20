@@ -4,9 +4,13 @@
 //==========================================
 
 import * as jose from "jose";
+import { randomBytes } from "node:crypto";
 import { get_file_with_lock, save_file_and_unlock } from "./data_manager";
 import { sha256 } from "@backend/hash";
 import { make_remote_request } from "./proxy_manager";
+
+const AUTH_CODE_TTL = 2 * 60 * 1000;
+const auth_codes = new Map<string, { user_uuid: number, expires_at: number }>();
 
 export enum permissions_t {
     ANIME_LISTS = 1 << 0,
@@ -86,6 +90,20 @@ export function check_permissions(permissions: number, required: number) {
     return (permissions & required) == required;
 }
 
+export function get_token_from_cookie(cookie: string | null | undefined): string {
+    if (!cookie)
+        return "";
+
+    for (const part of cookie.split(";")) {
+        const pair = part.trim();
+
+        if (pair.startsWith("token="))
+            return pair.slice("token=".length);
+    }
+
+    return "";
+}
+
 export async function get_user_from_token(token: string | null): Promise<user_t | undefined> {
     const payload = await JWTManager.get_instance().get_payload<{ uuid: number }>(token);
     if (!payload)
@@ -100,6 +118,40 @@ export async function get_user_from_uuid(uuid: number): Promise<user_t | undefin
     const [users, release] = await get_file_with_lock<user_t[]>("users"); release();
 
     return users.find(v => v.uuid == uuid);
+}
+
+function clean_expired_auth_codes() {
+    const now = Date.now();
+
+    for (const [ code, entry ] of auth_codes) {
+        if (entry.expires_at <= now)
+            auth_codes.delete(code);
+    }
+}
+
+export function create_auth_code(user_uuid: number): string {
+    clean_expired_auth_codes();
+
+    const code = randomBytes(32).toString("base64url");
+    auth_codes.set(code, { user_uuid, expires_at: Date.now() + AUTH_CODE_TTL });
+
+    return code;
+}
+
+export async function exchange_auth_code(code: string): Promise<string | undefined> {
+    clean_expired_auth_codes();
+
+    const entry = auth_codes.get(code);
+    if (!entry)
+        return undefined;
+
+    auth_codes.delete(code);
+
+    const user = await get_user_from_uuid(entry.user_uuid);
+    if (!user)
+        return undefined;
+
+    return await JWTManager.get_instance().create_token(user);
 }
 
 export async function login_user(username: string, password: string): Promise<string | undefined> {
