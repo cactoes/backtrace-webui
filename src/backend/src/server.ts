@@ -1,6 +1,6 @@
 import * as Bun from "bun";
 import { response_builder } from "./response_builder";
-import { ALLOWED_ORIGIN, preflight_response, with_cors } from "./cors";
+import { ALLOWED_ORIGINS, preflight_response, with_cors } from "./cors";
 import { get_certs } from "./manager/data_manager";
 
 const STATE_CHANGING_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
@@ -30,15 +30,16 @@ export class BunRouter {
             //     console.log(`[log]: ${req.method.padEnd(4)} \"${req.url}\"`);
             if (STATE_CHANGING_METHODS.includes(req.method)) {
                 const origin = req.headers.get("origin");
-                if (origin && origin !== ALLOWED_ORIGIN) {
+                if (origin && !ALLOWED_ORIGINS.includes(origin)) {
                     return with_cors(new response_builder(403)
                         .set_message("error: origin not allowed")
-                        .build());
+                        .build(), origin);
                 }
             }
 
             const result = await callback(req);
-            return with_cors(result instanceof Response ? result : result.build());
+            const origin = req.headers.get("origin") || undefined;
+            return with_cors(result instanceof Response ? result : result.build(), origin);
         }
     }
 

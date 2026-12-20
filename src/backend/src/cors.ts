@@ -1,8 +1,8 @@
-export const ALLOWED_ORIGIN = "https://app.cactoes.xyz";
+export const ALLOWED_ORIGINS = ["https://app.cactoes.xyz", "https://cactoes.xyz"];
 
-export function with_cors(response: Response): Response {
+export function with_cors(response: Response, origin: string = ALLOWED_ORIGINS[0]): Response {
     const headers = new Headers(response.headers);
-    headers.set("Access-Control-Allow-Origin", ALLOWED_ORIGIN);
+    headers.set("Access-Control-Allow-Origin", ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]);
     headers.set("Access-Control-Allow-Credentials", "true");
     if (!headers.has("Vary"))
         headers.set("Vary", "Origin");
@@ -16,7 +16,7 @@ export function with_cors(response: Response): Response {
 
 export function preflight_response(): Response {
     const headers = new Headers({
-        "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+        "Access-Control-Allow-Origin": ALLOWED_ORIGINS[0],
         "Access-Control-Allow-Credentials": "true",
         "Vary": "Origin",
         "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
