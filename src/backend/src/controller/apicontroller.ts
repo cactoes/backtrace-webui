@@ -6,6 +6,9 @@ import { BunRouter, get_body } from "@backend/server";
 import type { File } from "buffer";
 import AbstractController from "./abstract_controller";
 
+const AUTH_CODE_DEFAULT_TTL: number = 24 * 60 * 60; // 1 day
+const AUTH_CODE_APP_TTL: number = 7 * 24 * 60 * 60; // 1 week
+
 export default class ApiController implements AbstractController {
     constructor() {}
 
@@ -209,7 +212,7 @@ export default class ApiController implements AbstractController {
         }
 
         return new response_builder()
-            .set_cookie(`token=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=86400`)
+            .set_cookie(`token=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${AUTH_CODE_DEFAULT_TTL}`)
             .set_payload({ token });
     }
 
@@ -234,7 +237,7 @@ export default class ApiController implements AbstractController {
         }
 
         return new response_builder()
-            .set_cookie(`token=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=86400`)
+            .set_cookie(`token=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${AUTH_CODE_APP_TTL}`)
             .set_payload({ token });
     }
 
