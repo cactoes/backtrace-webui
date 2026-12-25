@@ -204,7 +204,7 @@ export default class ApiController implements AbstractController {
 
     private async account_login(req: Bun.BunRequest<"/account/login">) {
         const body = await get_body<{ username: string, password: string }>(req);
-        const token = await login_user(body.username || "", body.password || "");
+        const token = await login_user(body.username || "", body.password || "", AUTH_CODE_DEFAULT_TTL);
 
         if (!token) {
             return new response_builder(400)
@@ -229,7 +229,7 @@ export default class ApiController implements AbstractController {
 
     private async account_auth_exchange(req: Bun.BunRequest<"/account/auth/exchange">) {
         const body = await get_body<{ code: string }>(req).catch(() => undefined);
-        const token = body?.code ? await exchange_auth_code(body.code) : undefined;
+        const token = body?.code ? await exchange_auth_code(body.code, AUTH_CODE_APP_TTL) : undefined;
 
         if (!token) {
             return new response_builder(400)
@@ -243,7 +243,7 @@ export default class ApiController implements AbstractController {
 
     private async account_register(req: Bun.BunRequest<"/account/register">) {
         const body = await get_body<{ username: string, password: string, key: string }>(req);
-        const token = await register_user(body.username || "", body.password || "", body.key || "");
+        const token = await register_user(body.username || "", body.password || "", body.key || "", AUTH_CODE_DEFAULT_TTL);
 
         if (!token) {
             return new response_builder(400)

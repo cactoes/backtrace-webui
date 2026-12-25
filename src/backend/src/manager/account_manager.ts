@@ -67,12 +67,12 @@ export class JWTManager {
         }
     }
 
-    public async create_token(user: user_t): Promise<string> {
+    public async create_token(user: user_t, ttl: number): Promise<string> {
         if (this.secret == undefined || this.secret == null)
             return "";
 
         const iat = Math.floor(Date.now() / 1000);
-        const exp = iat + 60 * 60 * 24; // 24 hours
+        const exp = iat + ttl; // Use the provided TTL
       
         return await new jose.SignJWT({ uuid: user.uuid })
                                 .setProtectedHeader({ alg: "HS256" })
@@ -138,7 +138,7 @@ export function create_auth_code(user_uuid: number): string {
     return code;
 }
 
-export async function exchange_auth_code(code: string): Promise<string | undefined> {
+export async function exchange_auth_code(code: string, ttl: number): Promise<string | undefined> {
     clean_expired_auth_codes();
 
     const entry = auth_codes.get(code);
@@ -151,10 +151,10 @@ export async function exchange_auth_code(code: string): Promise<string | undefin
     if (!user)
         return undefined;
 
-    return await JWTManager.get_instance().create_token(user);
+    return await JWTManager.get_instance().create_token(user, ttl);
 }
 
-export async function login_user(username: string, password: string): Promise<string | undefined> {
+export async function login_user(username: string, password: string, ttl: number): Promise<string | undefined> {
     const [ users, release ] = await get_file_with_lock<user_t[]>("users"); release();
 
     const user = users.find(v => v.username == username);
@@ -162,10 +162,10 @@ export async function login_user(username: string, password: string): Promise<st
     if (!user || user.password != sha256(password + "salt"))
         return undefined;
 
-    return await JWTManager.get_instance().create_token(user);
+    return await JWTManager.get_instance().create_token(user, ttl);
 }
 
-export async function register_user(username: string, password: string, key: string): Promise<string | undefined> {
+export async function register_user(username: string, password: string, key: string, ttl: number): Promise<string | undefined> {
     const [ users, release_users ] = await get_file_with_lock<user_t[]>("users");
     if (users.find(v => v.username == username)) {
         release_users();
@@ -209,7 +209,7 @@ export async function register_user(username: string, password: string, key: str
     save_file_and_unlock("users", release_users, users);
     save_file_and_unlock("keys", release_keys, keys);
 
-    return await JWTManager.get_instance().create_token(user);
+    return await JWTManager.get_instance().create_token(user, ttl);
 }
 
 export async function save_user(user: user_t): Promise<boolean> {
