@@ -44,6 +44,18 @@ interface key_t {
 
 interface server_t {
     server: string;
+    config: {
+        permission: string;
+        routes: {
+            "path-in": string;
+            "path-out": string;
+            method: http_method_t;
+            "method-out"?: http_method_t | undefined;
+            "data-out": string;
+            body?: object | undefined;
+
+        }[];
+    };
 };
 
 type server_list_t = { [key: string]: server_t };

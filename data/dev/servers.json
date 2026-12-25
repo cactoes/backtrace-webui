@@ -1,6 +1,104 @@
 {
     "yuno": {
-        "server": "http://192.168.178.200:8082"
+        "server": "http://192.168.178.200:8082",
+        "config": {
+            "permission": "ANIME_LISTS",
+            "routes": [
+                {
+                    "path-in": "/lists",
+                    "path-out": "/instance/get",
+                    "method": "POST",
+                    "data-out": "",
+                    "body": {
+                        "instance": ":serverid",
+                        "keys": {
+                            "anime": [ "_id", "name", "current", "state" ],
+                            "manga": [ "_id", "name", "current", "state" ]
+                        }
+                    }
+                },
+                {
+                    "path-in": "/lists/anime",
+                    "path-out": "/anime/update",
+                    "method": "POST",
+                    "data-out": "",
+                    "body": {
+                        "instance": ":serverid",
+                        "id": ":body._id",
+                        "pairs": {
+                            "name": ":body.name",
+                            "current": ":body.current",
+                            "state": ":body.state"
+                        }
+                    }
+                },
+                {
+                    "path-in": "/lists/manga",
+                    "path-out": "/manga/update",
+                    "method": "POST",
+                    "data-out": "",
+                    "body": {
+                        "instance": ":serverid",
+                        "id": ":body._id",
+                        "pairs": {
+                            "name": ":body.name",
+                            "current": ":body.current",
+                            "state": ":body.state"
+                        }
+                    }
+                },
+                {
+                    "path-in": "/lists/anime/create",
+                    "path-out": "/anime/create",
+                    "method": "POST",
+                    "data-out": "",
+                    "body": {
+                        "instance": ":serverid",
+                        "data": {
+                            "name": ":body.name",
+                            "current": ":body.current",
+                            "state": ":body.state"
+                        }
+                    }
+                },
+                {
+                    "path-in": "/lists/manga/create",
+                    "path-out": "/manga/create",
+                    "method": "POST",
+                    "data-out": "",
+                    "body": {
+                        "instance": ":serverid",
+                        "data": {
+                            "name": ":body.name",
+                            "current": ":body.current",
+                            "state": ":body.state"
+                        }
+                    }
+                },
+                {
+                    "path-in": "/lists/anime",
+                    "path-out": "/anime/delete",
+                    "method": "DELETE",
+                    "method-out": "POST",
+                    "data-out": "",
+                    "body": {
+                        "instance": ":serverid",
+                        "id": ":body.id"
+                    }
+                },
+                {
+                    "path-in": "/lists/manga",
+                    "path-out": "/manga/delete",
+                    "method": "DELETE",
+                    "method-out": "POST",
+                    "data-out": "",
+                    "body": {
+                        "instance": ":serverid",
+                        "id": ":body.id"
+                    }
+                }
+            ]
+        }
     },
     "toga": {
         "server": "http://localhost:8083"
@@ -12,6 +110,17 @@
         "server": "http://localhost:8090"
     },
     "egg-inc-tool": {
-        "server": "http://localhost:8084"
+        "server": "http://192.168.178.200:8085",
+        "config": {
+            "permission": "EGG_INC_TOOL",
+            "routes": [
+                {
+                    "path-in": "/me",
+                    "path-out": "/user/:links.egg_inc.value",
+                    "method": "GET",
+                    "data-out": "payload"
+                }
+            ]
+        }
     }
 }

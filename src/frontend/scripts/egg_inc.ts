@@ -218,7 +218,7 @@ async function main() {
     component.set_pfp();
 
     try {
-        const response = await util.make_api_call("GET", "/egg-inc/me");
+        const response = await util.make_api_call("GET", "/egg-inc-tool/me", undefined, undefined, false);
         if (!response?.payload) throw new Error("No player data returned.");
 
         console.log(response.payload);

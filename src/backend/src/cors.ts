@@ -1,4 +1,4 @@
-export const ALLOWED_ORIGINS = ["https://app.cactoes.xyz", "https://cactoes.xyz"];
+export const ALLOWED_ORIGINS = ["https://app.cactoes.xyz", "https://cactoes.xyz", process.env.IS_PRODUCTION !== "true" ? "http://localhost:8080" : undefined].filter((v): v is string => !!v);
 
 export function with_cors(response: Response, origin: string = ALLOWED_ORIGINS[0]): Response {
     const headers = new Headers(response.headers);

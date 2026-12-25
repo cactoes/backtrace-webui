@@ -86,7 +86,10 @@ export function get_next_uuid(users: user_t[]): number {
     return users[users.length - 1]!.uuid + 1
 }
 
-export function check_permissions(permissions: number, required: number) {
+export function check_permissions(permissions: number, required: number | undefined): boolean {
+    if (required === undefined)
+        return false;
+
     return (permissions & required) == required;
 }
 

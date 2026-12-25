@@ -173,7 +173,7 @@ async function main() {
 
             lists[list_selector] = list.filter(item => item._id != d_element.getAttribute("data-id"));
 
-            await util.make_api_call("DELETE", `/lists/${list_selector}`, { id: d_element.getAttribute("data-id") });
+            await util.make_api_call("DELETE", `/yuno/lists/${list_selector}`, { id: d_element.getAttribute("data-id") });
 
             element.get<HTMLInputElement>("dialogue").style.display = "none";
 
@@ -194,7 +194,7 @@ async function main() {
             let list = lists[list_selector];
 
             if (d_element.getAttribute("data-id") == "unkown") {
-                const result = await util.make_api_call<{ data: { id: string } }>("POST", `/lists/${list_selector}/create`, {
+                const result = await util.make_api_call<{ data: { id: string } }>("POST", `/yuno/lists/${list_selector}/create`, {
                     name: d_name.trim(),
                     current: d_note.trim(),
                     state: resolve_filter(d_state_text.toLowerCase())
@@ -217,7 +217,7 @@ async function main() {
             item.name = d_name.trim();
             item.state = resolve_filter(d_state_text.toLowerCase()) as 0 | 1 | 2 | 3;
 
-            await util.make_api_call("POST", `/lists/${list_selector}`, item);
+            await util.make_api_call("POST", `/yuno/lists/${list_selector}`, item);
             element.get<HTMLInputElement>("dialogue").style.display = "none";
             update_list();
         }
@@ -252,7 +252,7 @@ async function main() {
 
     element.get<HTMLAnchorElement>(`fs#${list_selector}`).classList.add("selected");
 
-    const _lists = await util.make_api_call<{ message: string, success: boolean, data: { anime: instance_object_t[], manga: instance_object_t[] } }>("GET", "/lists");
+    const _lists = await util.make_api_call<{ message: string, success: boolean, data: { anime: instance_object_t[], manga: instance_object_t[] } }>("POST", "/yuno/lists");
     lists = _lists!.payload!.data;
 
     element.get<HTMLParagraphElement>("ft#finished").innerText = `Finished (${lists[list_selector as "anime" | "manga"].filter(k => k.state == 0).length})`;
