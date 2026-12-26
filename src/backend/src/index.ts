@@ -15,12 +15,12 @@ const api = new BunServer(port, use_certs);
 
 JWTManager.get_instance().set_secret(process.env.JWT_SECRET!);
 
-api.add_router("/", new WebController().create_router());
-api.add_router("/files", new FileController().create_router());
-api.add_router("/api", new ApiController().create_router());
-api.add_router("/api/password", new PasswordController().create_router());
-api.add_router("/api/account", new AccountController().create_router());
+api.add_router("/", new WebController().create_router("*"));
+api.add_router("/files", new FileController().create_router("*"));
+api.add_router("/api", new ApiController().create_router("*"));
+api.add_router("/api/password", new PasswordController().create_router("*"));
+api.add_router("/account", new AccountController().create_router("auth"));
 
 api.start(() => {
-    console.log(`webserver/backtrace-webui is running on http://localhost:${port}`);
+    console.log(`webserver/backtrace-webui is running on http://localhost:${port} / http://localtest.me:${port}`);
 });

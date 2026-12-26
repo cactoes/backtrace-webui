@@ -1,11 +1,13 @@
 import * as Bun from "bun";
 import { response_builder } from "./response_builder";
-import { ALLOWED_ORIGINS, preflight_response, with_cors } from "./cors";
-import { get_certs } from "./manager/data_manager";
+import { BASE_DOMAIN, is_allowed_origin, preflight_response, with_cors } from "./cors";
+import { get_certs, resolve_web_file } from "./manager/data_manager";
 
 const STATE_CHANGING_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
 
 export class BunRouter {
+    constructor(private subdomain?: string) {}
+
     public routes: { [key: string]: { [m: string ]: (req: Bun.BunRequest<any>) => Promise<Response> } }[] = [];
 
     private add_route(url: string, method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", callback: any) {
@@ -19,28 +21,40 @@ export class BunRouter {
         this.routes.push({
             [url]: {
                 [method]: async (req: any) => await callback(req),
-                OPTIONS: async () => preflight_response()
+                OPTIONS: async (req: any) => preflight_response(req)
             } as any
         });
     }
 
     private make_callback<T extends string>(callback: (req: Bun.BunRequest<T>) => Promise<response_builder<any> | Response>) {
         return async (req: any) => {
-            // if (process.env.IS_PRODUCTION != "true")
-            //     console.log(`[log]: ${req.method.padEnd(4)} \"${req.url}\"`);
-            if (STATE_CHANGING_METHODS.includes(req.method)) {
-                const origin = req.headers.get("origin");
-                if (origin && !ALLOWED_ORIGINS.includes(origin)) {
-                    return with_cors(new response_builder(403)
-                        .set_message("error: origin not allowed")
-                        .build(), origin);
-                }
+            const origin = req.headers.get("origin") || undefined;
+            const hostname = new URL(req.url).hostname;
+
+            let request_subdomain: string | undefined;
+
+            if (hostname === BASE_DOMAIN) {
+                request_subdomain = undefined;
+            } else if (hostname.endsWith(`.${BASE_DOMAIN}`)) {
+                request_subdomain = hostname.slice(0, -(BASE_DOMAIN.length + 1));
+            } else {
+                return with_cors(new Response("Invalid host", { status: 400 }), origin);
+            }
+
+            if (this.subdomain !== "*" && this.subdomain !== request_subdomain)
+                return with_cors(new Response("Not Found", { status: 404 }), origin);
+
+            if (STATE_CHANGING_METHODS.includes(req.method) && origin && !is_allowed_origin(origin)) {
+                return with_cors(
+                    new response_builder(403).set_message("error: origin not allowed").build(),
+                    origin
+                );
             }
 
             const result = await callback(req);
-            const origin = req.headers.get("origin") || undefined;
+
             return with_cors(result instanceof Response ? result : result.build(), origin);
-        }
+        };
     }
 
     public get<T extends string>(url: T, callback: (req: Bun.BunRequest<T>) => Promise<response_builder<any> | Response>) {

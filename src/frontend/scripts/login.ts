@@ -19,9 +19,11 @@ async function submit_callback() {
     username_input.classList.remove("error");
     password_input.classList.remove("error");
 
-    const result = await util.make_api_call<{ token: string }>("POST", "/account/login", { username: username_input.value, password: await util.sha256(password_input.value) });
-
-    console.log(result);
+    const result = await util.make_web_request<{ token: string }>(
+        "POST",
+        "/account/login",
+        { username: username_input.value, password: await util.sha256(password_input.value) },
+        {}, false, "auth");
 
     if (!result || result.error) {
         element.get<HTMLInputElement>("input#username").classList.add("error");
@@ -36,7 +38,7 @@ async function submit_callback() {
         return;
     }
 
-    const code_result = await util.make_api_call<{ code: string }>("POST", "/account/auth/code", undefined, undefined, false);
+    const code_result = await util.make_web_request<{ code: string }>("POST", "/account/auth/code", undefined, undefined, false);
     const code = code_result && !code_result.error ? code_result.payload?.code : undefined;
 
     if (!code) {

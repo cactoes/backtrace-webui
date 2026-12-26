@@ -71,7 +71,7 @@ function bind_autosave_field(id: string, key: keyof account_update_t) {
 
         const payload: account_update_t = { [key]: value };
 
-        const res = await util.make_api_call<{}>("POST", "/account/update", payload);
+        const res = await util.make_auth_call<{}>("POST", "/account/update", payload);
 
         if (!res?.error) {
             original = value;
@@ -114,7 +114,7 @@ function bind_egg_inc_link(links: user_t["links"]) {
                 display: is_public
             };
 
-            await util.make_api_call<{}>("POST", "/account/update", { links });
+            await util.make_auth_call<{}>("POST", "/account/update", { links });
         }
     })
 
@@ -129,7 +129,7 @@ function bind_egg_inc_link(links: user_t["links"]) {
             display: links.egg_inc?.display ?? false,
         };
 
-        const res = await util.make_api_call<{}>("POST", "/account/update", { links });
+        const res = await util.make_auth_call<{}>("POST", "/account/update", { links });
 
         if (!res?.error) {
             original = value;
@@ -181,7 +181,7 @@ async function main() {
         }
     })
 
-    const account_me = await util.make_api_call<{ user: user_t }>("GET", "/account/public/me");
+    const account_me = await util.make_auth_call<{ user: user_t }>("GET", "/account/public/me");
     if (!account_me || !account_me.payload || account_me.error)
         return;
 

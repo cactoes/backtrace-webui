@@ -15,7 +15,7 @@ async function main() {
     component.set_version();
     component.set_clock();
 
-    const _lists = await util.make_api_call<{ message: string, success: boolean, data: { anime: instance_object_t[], manga: instance_object_t[] } }>("GET", "/lists");
+    const _lists = await util.make_api_call<{ message: string, success: boolean, data: { anime: instance_object_t[], manga: instance_object_t[] } }>("POST", "/yuno/lists");
 
     if (!_lists || _lists.error) {
         element.get<HTMLHeadingElement>("il#anime").innerText = `N/A`;
@@ -45,7 +45,7 @@ async function main() {
         element.get<HTMLHeadingElement>("il#episodes").innerText = `${episode_count}`;
     }
 
-    util.make_api_call<{ user: { uuid: number } }>("GET", "/account/public/me")
+    util.make_auth_call<{ user: { uuid: number } }>("GET", "/account/public/me")
         .then(result => {
             if (result?.payload?.user.uuid != undefined) {
                 element.get<HTMLHeadingElement>("item#public").onclick = () => {

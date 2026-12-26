@@ -221,8 +221,8 @@ export default class ApiController implements AbstractController {
         });
     }
 
-    public create_router(): BunRouter {
-        const router = new BunRouter();
+    public create_router(subdomain?: string): BunRouter {
+        const router = new BunRouter(subdomain);
         router.get("/*", this.fallback.bind(this));
         router.post("/*", this.fallback.bind(this));
         router.delete("/*", this.fallback.bind(this));

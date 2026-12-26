@@ -24,8 +24,8 @@ export default class FileController implements AbstractController {
         return new Response(file_data[0] as BodyInit, { headers: { ...file_data[1] } });
     }
 
-    public create_router(): BunRouter {
-        const router = new BunRouter();
+    public create_router(subdomain?: string): BunRouter {
+        const router = new BunRouter(subdomain);
         router.get("/:fullname", this.file.bind(this));
         router.get("/pfp/:uuid", this.pfp.bind(this));
         return router;

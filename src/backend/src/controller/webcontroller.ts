@@ -51,12 +51,12 @@ export default class WebController implements AbstractController {
 
     private async 404(_: Bun.BunRequest<"/404">): Promise<Response> {
         const [ file, meta ] = (await resolve_web_file("404.html"))!;
-        return new Response(file as BodyInit, { headers: { ...meta } });
+        return new Response(file as BodyInit, { status: 404, headers: { ...meta } });
     }
 
     private async unauthorized(_: Bun.BunRequest<"/unauthorized">): Promise<Response> {
         const [ file, meta ] = (await resolve_web_file("unauthorized.html"))!;
-        return new Response(file as BodyInit, { headers: { ...meta } });
+        return new Response(file as BodyInit, { status: 403, headers: { ...meta } });
     }
 
     private async page(req: Bun.BunRequest<"/:page">): Promise<Response> {
@@ -99,8 +99,8 @@ export default class WebController implements AbstractController {
         return new Response(file as BodyInit, { headers: { ...meta } });
     }
 
-    public create_router(): BunRouter {
-        const router = new BunRouter();
+    public create_router(subdomain?: string): BunRouter {
+        const router = new BunRouter(subdomain);
         router.get("/", this.home.bind(this));
         router.get("/:page", this.page.bind(this));
         router.get("/product/:page", this.product.bind(this));

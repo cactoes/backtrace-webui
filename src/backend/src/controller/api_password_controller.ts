@@ -346,8 +346,8 @@ export default class PasswordController implements AbstractController {
             .set_payload(data);
     }
 
-    public create_router(): BunRouter {
-        const router = new BunRouter();
+    public create_router(subdomain?: string): BunRouter {
+        const router = new BunRouter(subdomain);
         router.get("/account/check", this.password_account_check.bind(this));
         router.post("/account/create", this.password_account_create.bind(this));
         router.post("/get-all", this.password_get_all.bind(this));

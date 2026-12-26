@@ -5,6 +5,7 @@ import { save_pfp } from "@backend/manager/data_manager";
 import { make_remote_request } from "@backend/manager/proxy_manager";
 import { response_builder } from "@backend/response_builder";
 import type { File } from "buffer";
+import { BASE_DOMAIN, IS_PROD } from "@backend/cors";
 
 const AUTH_CODE_DEFAULT_TTL: number = 24 * 60 * 60; // 1 day
 const AUTH_CODE_APP_TTL: number = 7 * 24 * 60 * 60; // 1 week
@@ -186,8 +187,9 @@ export default class AccountController implements AbstractController {
                 .set_message("error: username or password are invalid");
         }
 
+        const cookie = [ `token=${token}`, "HttpOnly", "Path=/", "SameSite=Lax", `Domain=.${BASE_DOMAIN}`, `Max-Age=${AUTH_CODE_DEFAULT_TTL}`, ...(IS_PROD ? ["Secure"] : [])].join("; ");
         return new response_builder()
-            .set_cookie(`token=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${AUTH_CODE_DEFAULT_TTL}`)
+            .set_cookie(cookie)
             .set_payload({ token });
     }
 
@@ -212,7 +214,7 @@ export default class AccountController implements AbstractController {
         }
 
         return new response_builder()
-            .set_cookie(`token=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${AUTH_CODE_APP_TTL}`)
+            .set_cookie(`token=${token}; HttpOnly; Secure; SameSite=Lax; Domain=".cactoes.xyz"; Path=/; Max-Age=${AUTH_CODE_APP_TTL}`)
             .set_payload({ token });
     }
 
@@ -229,9 +231,8 @@ export default class AccountController implements AbstractController {
             .set_payload({ token });
     }
 
-    public create_router(): BunRouter {
-        const router = new BunRouter();
-
+    public create_router(subdomain?: string): BunRouter {
+        const router = new BunRouter(subdomain);
         router.get("/public/:uuid", this.account_public_user.bind(this));
         router.post("/upload/pfp", this.account_upload_pfp.bind(this));
         router.post("/update", this.account_update.bind(this));
@@ -242,7 +243,6 @@ export default class AccountController implements AbstractController {
         router.post("/login", this.account_login.bind(this));
         router.post("/auth/code", this.account_auth_code.bind(this));
         router.post("/auth/exchange", this.account_auth_exchange.bind(this));
-
         return router;
     }
 }

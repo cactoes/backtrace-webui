@@ -21,8 +21,8 @@ async function submit_callback2() {
     password_input.classList.remove("error");
     key_input.classList.remove("error");
 
-    const result = await util.make_api_call<{ token: string }>("POST", "/account/register", { username: username_input.value, password: await util.sha256(password_input.value), key: key_input.value });
-    
+    const result = await util.make_auth_call<{ token: string }>("POST", "/account/register", { username: username_input.value, password: await util.sha256(password_input.value), key: key_input.value });
+
     if (!result || result.error) {
         element.get<HTMLInputElement>("input#username").classList.add("error");
         element.get<HTMLInputElement>("input#password").classList.add("error");

@@ -182,7 +182,7 @@ async function main() {
     });
 
     const uuid = window.location.pathname.slice("/profile/".length);
-    const res = await util.make_api_call<{ user: profile_t }>("GET", `/account/public/${uuid}`);
+    const res = await util.make_auth_call<{ user: profile_t }>("GET", `/account/public/${uuid}`);
     if (res!.error)
         window.location.href = "/404";
 

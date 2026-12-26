@@ -10,7 +10,7 @@ async function load_video(name: string, episode: string, id: string, quality: st
     const video_element = document.querySelector("#video_container>video") as HTMLVideoElement;
     video_element.replaceChildren();
 
-    const subs_data = await util.make_api_call_raw<Response>("GET", `/subs/${id}`);
+    const subs_data = await util.make_web_request_raw<Response>("GET", `/api/subs/${id}`);
     const subs_blob = await subs_data!.blob();
     const subs_url = URL.createObjectURL(subs_blob);
 

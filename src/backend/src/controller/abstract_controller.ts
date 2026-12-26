@@ -6,5 +6,5 @@
 import { BunRouter } from "@backend/server";
 
 export default abstract class AbstractController {
-    public abstract create_router(): BunRouter;
+    public abstract create_router(subdomain?: string): BunRouter;
 }
