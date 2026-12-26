@@ -214,7 +214,7 @@ export default class AccountController implements AbstractController {
         }
 
         return new response_builder()
-            .set_cookie(`token=${token}; HttpOnly; Secure; SameSite=Lax; Domain=".cactoes.xyz"; Path=/; Max-Age=${AUTH_CODE_APP_TTL}`)
+            .set_cookie(`token=${token}; HttpOnly; Secure; SameSite=Lax; Domain=.cactoes.xyz; Path=/; Max-Age=${AUTH_CODE_APP_TTL}`)
             .set_payload({ token });
     }
 
