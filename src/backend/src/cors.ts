@@ -1,4 +1,4 @@
-export const IS_PROD = process.env.PRODUCTION === "true";
+export const IS_PROD = process.env.IS_PRODUCTION === "true";
 export const BASE_DOMAIN = IS_PROD ? "cactoes.xyz" : "localtest.me";
 
 export function is_allowed_origin(origin: string) {
