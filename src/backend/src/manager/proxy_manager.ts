@@ -88,11 +88,18 @@ export async function make_remote_request_formdata<T>(type: http_method_t, serve
 }
 
 export async function probe_remote(server_id: string): Promise<[boolean, string]> {
-    const data = await make_remote_request<{ message: string, data: { version: string } }>("GET", server_id, "/");
+    const data = await make_remote_request<{ message: string, data?: { version: string }, payload?: { version: string } }>("GET", server_id, "/");
+
+    let version = "";
+    if (data && data.data)
+        version == data.data.version;
+    else if (data && data.payload)
+        version == data.payload.version;
+
     return [
         data != undefined &&
         data.message != undefined &&
         data.message === "Online",
-        data != undefined && data.data != undefined ? data.data.version : ""
+        version
     ];
 }
