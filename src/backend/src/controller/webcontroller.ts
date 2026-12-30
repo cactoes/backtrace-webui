@@ -14,7 +14,7 @@ export default class WebController implements AbstractController {
         { name: "profile", required_permissions: 0, },
         { name: "passwords", required_permissions: permissions_t.PASSWORD_MANAGER, },
         { name: "password-register", required_permissions: permissions_t.PASSWORD_MANAGER, },
-        { name: "services", required_permissions: permissions_t.SERVICE_LIST, },
+        { name: "services", required_permissions: 0 },
         { name: "streaming", required_permissions: permissions_t.STREAMING, },
         { name: "register", required_permissions: 0, },
         { name: "egg_inc_tool", required_permissions: permissions_t.EGG_INC_TOOL }
