@@ -41,7 +41,7 @@ function setup_card(card: Element) {
             return;
         }
 
-        const date = new Date(data.updated_at);
+        const date = new Date(data.pushed_at);
         const label = format_time(date);
 
         if (target_element)
