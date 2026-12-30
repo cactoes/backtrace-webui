@@ -2,17 +2,19 @@ import { get_pfp, resolve_web_file } from "@backend/manager/data_manager";
 import { response_builder } from "@backend/response_builder";
 import { BunRouter } from "@backend/server";
 import AbstractController from "./abstract_controller";
+import { make_remote_request_raw } from "@backend/manager/proxy_manager";
 
 export default class FileController implements AbstractController {
     constructor() {}
 
     private async pfp(req: Bun.BunRequest<"/pfp/:uuid">) {
-        const pfp_data = await get_pfp(parseInt(req.params.uuid));
+        const result = await make_remote_request_raw("GET", "backtrace-network", `/account/pfp/${parseInt(req.params.uuid)}`);
 
-        if (!pfp_data)
-            return new response_builder(404).set_message("pfp not valid");
+        if (!result)
+            return new response_builder(500)
+                .set_message("error: remote server unreachable");
 
-        return new Response(pfp_data);
+        return result;
     }
 
     private async file(req: Bun.BunRequest<"/:fullname">) {

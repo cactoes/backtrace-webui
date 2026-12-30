@@ -1,19 +1,22 @@
 import { BunRouter, get_body } from "@backend/server";
 import AbstractController from "./abstract_controller";
 import { response_builder } from "@backend/response_builder";
-import { check_permissions, get_user_from_token, get_token_from_cookie, permissions_t } from "@backend/manager/account_manager";
+import { check_permissions, get_token_from_cookie, permissions_t } from "@backend/manager/account_manager";
 import { make_remote_request } from "@backend/manager/proxy_manager";
 import { get_file_with_lock, save_file_and_unlock } from "@backend/manager/data_manager";
+import AccountController from "./account_controller";
 
 export default class PasswordController implements AbstractController {
     constructor() {}
 
     private async password_account_check(req: Bun.BunRequest<"/account/check">) {
-        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
-        if (!result) {
+        const account_result = await AccountController.account_me(req.headers.get("cookie"));
+        if (!account_result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
         }
+
+        const result = (await account_result.json()).payload as user_t;
 
         if (!check_permissions(result.permissions, permissions_t.PASSWORD_MANAGER)) {
             return new response_builder(401)
@@ -33,11 +36,13 @@ export default class PasswordController implements AbstractController {
     }
 
     private async password_account_create(req: Bun.BunRequest<"/account/create">) {
-        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
-        if (!result) {
+        const account_result = await AccountController.account_me(req.headers.get("cookie"));
+        if (!account_result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
         }
+
+        const result = (await account_result.json()).payload as user_t;
 
         if (!check_permissions(result.permissions, permissions_t.PASSWORD_MANAGER)) {
             return new response_builder(401)
@@ -91,11 +96,13 @@ export default class PasswordController implements AbstractController {
     }
 
     private async password_get_all(req: Bun.BunRequest<"/get-all">) {
-        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
-        if (!result) {
+        const account_result = await AccountController.account_me(req.headers.get("cookie"));
+        if (!account_result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
         }
+
+        const result = (await account_result.json()).payload as user_t;
 
         if (!check_permissions(result.permissions, permissions_t.PASSWORD_MANAGER)) {
             return new response_builder(401)
@@ -133,11 +140,13 @@ export default class PasswordController implements AbstractController {
     }
 
     private async password_entry_add(req: Bun.BunRequest<"/entry/add">) {
-        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
-        if (!result) {
+        const account_result = await AccountController.account_me(req.headers.get("cookie"));
+        if (!account_result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
         }
+
+        const result = (await account_result.json()).payload as user_t;
 
         if (!check_permissions(result.permissions, permissions_t.PASSWORD_MANAGER)) {
             return new response_builder(401)
@@ -176,11 +185,13 @@ export default class PasswordController implements AbstractController {
     }
 
     private async password_entry_edit(req: Bun.BunRequest<"/entry/edit">) {
-        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
-        if (!result) {
+        const account_result = await AccountController.account_me(req.headers.get("cookie"));
+        if (!account_result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
         }
+
+        const result = (await account_result.json()).payload as user_t;
 
         if (!check_permissions(result.permissions, permissions_t.PASSWORD_MANAGER)) {
             return new response_builder(401)
@@ -219,11 +230,13 @@ export default class PasswordController implements AbstractController {
     }
 
     private async password_entry_delete(req: Bun.BunRequest<"/entry/delete">) {
-        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
-        if (!result) {
+        const account_result = await AccountController.account_me(req.headers.get("cookie"));
+        if (!account_result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
         }
+
+        const result = (await account_result.json()).payload as user_t;
 
         if (!check_permissions(result.permissions, permissions_t.PASSWORD_MANAGER)) {
             return new response_builder(401)
@@ -261,11 +274,13 @@ export default class PasswordController implements AbstractController {
     }
 
     private async password_field_edit(req: Bun.BunRequest<"/entry/field/edit">) {
-        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
-        if (!result) {
+        const account_result = await AccountController.account_me(req.headers.get("cookie"));
+        if (!account_result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
         }
+
+        const result = (await account_result.json()).payload as user_t;
 
         if (!check_permissions(result.permissions, permissions_t.PASSWORD_MANAGER)) {
             return new response_builder(401)
@@ -304,11 +319,13 @@ export default class PasswordController implements AbstractController {
     }
 
     private async password_field_delete(req: Bun.BunRequest<"/entry/field/delete">) {
-        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
-        if (!result) {
+        const account_result = await AccountController.account_me(req.headers.get("cookie"));
+        if (!account_result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
         }
+
+        const result = (await account_result.json()).payload as user_t;
 
         if (!check_permissions(result.permissions, permissions_t.PASSWORD_MANAGER)) {
             return new response_builder(401)

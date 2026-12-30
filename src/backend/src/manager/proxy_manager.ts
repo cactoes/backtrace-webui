@@ -41,7 +41,7 @@ export async function make_remote_request<T>(type: http_method_t, server_id: str
     }
 }
 
-export async function make_remote_request_raw<T>(type: http_method_t, server_id: string, endpoint: string, data?: Object | Array<any>, headers?: { [key: string]: string }): Promise<T | undefined> {
+export async function make_remote_request_raw<T>(type: http_method_t, server_id: string, endpoint: string, data?: Object | Array<any>, headers?: { [key: string]: string }): Promise<Response | undefined> {
     const details = await get_server_details(server_id);
 
     if (!details)
@@ -59,7 +59,29 @@ export async function make_remote_request_raw<T>(type: http_method_t, server_id:
             ...(type != "GET" && { body: JSON.stringify(data) })
         });
 
-        return result as T;
+        return result as Response;
+    } catch (_) {
+        return undefined;
+    }
+}
+
+export async function make_remote_request_formdata<T>(type: http_method_t, server_id: string, endpoint: string, data: any, headers?: { [key: string]: string }): Promise<Response | undefined> {
+    const details = await get_server_details(server_id);
+
+    if (!details)
+        return undefined;
+
+    try {
+        const result = await fetch(`${details.server}${endpoint}`, {
+            method: type,
+            headers: {
+                ...headers
+            },
+            signal: AbortSignal.timeout(3000),
+            body: data
+        });
+
+        return result as Response;
     } catch (_) {
         return undefined;
     }

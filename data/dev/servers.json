@@ -122,5 +122,8 @@
                 }
             ]
         }
+    },
+    "backtrace-network": {
+        "server": "http://localhost:8180"
     }
 }

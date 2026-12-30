@@ -1,7 +1,8 @@
-import { check_permissions, get_user_from_token, get_token_from_cookie, permissions_t } from "@backend/manager/account_manager";
+import { check_permissions, get_token_from_cookie, permissions_t } from "@backend/manager/account_manager";
 import { resolve_web_file } from "@backend/manager/data_manager";
 import { BunRouter } from "@backend/server";
 import AbstractController from "./abstract_controller";
+import AccountController from "./account_controller";
 
 export default class WebController implements AbstractController {
     static pages = [
@@ -64,9 +65,12 @@ export default class WebController implements AbstractController {
             return Response.redirect("/404");
 
         let user_permissions = 0;
-        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
-        if (result)
+
+        const account_result = await AccountController.account_me(req.headers.get("cookie"));
+        if (account_result) {
+            const result = (await account_result.json()).payload as user_t;
             user_permissions = result.permissions;
+        }
 
         if (!this.check_page_permissions(req.params.page, user_permissions))
             return Response.redirect("/unauthorized");
@@ -88,9 +92,11 @@ export default class WebController implements AbstractController {
             return Response.redirect("/404");
 
         let user_permissions = 0;
-        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
-        if (result)
+        const account_result = await AccountController.account_me(req.headers.get("cookie"));
+        if (account_result) {
+            const result = (await account_result.json()).payload as user_t;
             user_permissions = result.permissions;
+        }
 
         if (!this.check_page_permissions(req.params.page, user_permissions))
             return Response.redirect("/unauthorized");

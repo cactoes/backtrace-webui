@@ -1,9 +1,10 @@
-import { get_user_from_token, check_permissions, permissions_t, get_token_from_cookie } from "@backend/manager/account_manager";
+import { check_permissions, permissions_t } from "@backend/manager/account_manager";
 import { get_file_with_lock } from "@backend/manager/data_manager";
 import { get_all_server_details, probe_remote, make_remote_request, get_server_details, make_remote_request_raw } from "@backend/manager/proxy_manager";
 import { response_builder } from "@backend/response_builder";
 import { BunRouter, get_body } from "@backend/server";
 import AbstractController from "./abstract_controller";
+import AccountController from "./account_controller";
 
 export default class ApiController implements AbstractController {
     constructor() {}
@@ -26,15 +27,36 @@ export default class ApiController implements AbstractController {
                 .set_message("endpoint not found or invalid method")
                 .set_payload({ method: req.method, url: req.url });
 
-        const user = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
-        if (!user) {
+        const cookie = req.headers.get("cookie") ?? "";
+        const account_result = await AccountController.account_me(cookie);
+        if (!account_result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
         }
 
+        const user = (await account_result.json()).payload as user_t;
         if (!check_permissions(user.permissions, permissions_t[server_details.config.permission as keyof typeof permissions_t])) {
             return new response_builder(401)
                 .set_message("error: unauthorized");
+        }
+
+        // CLEAN @since 30/12/2026 -- 04:23
+        // make sure we make something generic for this aswell
+        // hardcoded check to make sure a yuno db exists
+        if (server_target == "yuno" &&
+            !user.servers.find(server => server.server === "yuno") &&
+            check_permissions(user.permissions, permissions_t.ANIME_LISTS)) {
+            const yuno_instance = await make_remote_request<{ message: string, success: boolean, data: { instance: string } }>("GET", "yuno", "/instance/create");
+            if (!yuno_instance || yuno_instance.success !== true)
+                return new response_builder(500)
+                    .set_message("error: failed to create db");
+
+            const result = await make_remote_request<{ message: string, success: boolean, payload: boolean}>("POST", "backtrace-network", "/account/server",
+                { name: "yuno", "id": yuno_instance.data!.instance }, { cookie });
+
+            if (!result || result.payload != true)
+                return new response_builder(500)
+                    .set_message("error: failed to create db");
         }
 
         let formatted_out_path = route_info["path-out"]
@@ -98,9 +120,8 @@ export default class ApiController implements AbstractController {
     }
 
     private async services_list(req: Bun.BunRequest<"/services/list">) {
-        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
-        
-        if (result == undefined) {
+        const account_result = await AccountController.account_me(req.headers.get("cookie"));
+        if (!account_result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
         }
@@ -138,11 +159,13 @@ export default class ApiController implements AbstractController {
     }
 
     private async all_shows(req: Bun.BunRequest<"/shows">) {
-        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
-        if (!result) {
+        const account_result = await AccountController.account_me(req.headers.get("cookie"));
+        if (!account_result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
         }
+
+        const result = (await account_result.json()).payload as user_t;
 
         if (!check_permissions(result.permissions, permissions_t.ANIME_LISTS)) {
             return new response_builder(401)
@@ -161,11 +184,13 @@ export default class ApiController implements AbstractController {
     }
 
     private async video(req: Bun.BunRequest<"/video/*">) {
-        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
-        if (!result) {
+        const account_result = await AccountController.account_me(req.headers.get("cookie"));
+        if (!account_result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
         }
+
+        const result = (await account_result.json()).payload as user_t;
 
         if (!check_permissions(result.permissions, permissions_t.STREAMING)) {
             return new response_builder(401)
@@ -200,11 +225,13 @@ export default class ApiController implements AbstractController {
     }
 
     private async subs(req: Bun.BunRequest<"/subs/*">) {
-        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
-        if (!result) {
+        const account_result = await AccountController.account_me(req.headers.get("cookie"));
+        if (!account_result) {
             return new response_builder(401)
                 .set_message("error: token was invalid");
         }
+
+        const result = (await account_result.json()).payload as user_t;
 
         if (!check_permissions(result.permissions, permissions_t.STREAMING)) {
             return new response_builder(401)

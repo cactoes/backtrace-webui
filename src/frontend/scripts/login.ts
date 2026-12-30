@@ -1,4 +1,4 @@
-import { element, util, jwt } from "./global.js";
+import { element, util } from "./global.js";
 
 const params = new URLSearchParams(window.location.search);
 const delirium_state = params.get("app") == "delirium" ? (params.get("state") || "") : undefined;
@@ -29,8 +29,6 @@ async function submit_callback() {
         element.get<HTMLInputElement>("input#password").classList.add("error");
         return;
     }
-
-    jwt.set(result.payload!.token);
 
     if (delirium_state === undefined) {
         window.location.href = "/home";

@@ -1,120 +1,118 @@
 import { BunRouter, get_body } from "@backend/server";
 import AbstractController from "./abstract_controller";
-import { get_user_from_token, get_token_from_cookie, save_user, JWTManager, check_permissions, get_user_from_uuid, permissions_t, login_user, create_auth_code, exchange_auth_code, register_user } from "@backend/manager/account_manager";
-import { save_pfp } from "@backend/manager/data_manager";
-import { make_remote_request } from "@backend/manager/proxy_manager";
+import { get_token_from_cookie, check_permissions, permissions_t } from "@backend/manager/account_manager";
+import { make_remote_request, make_remote_request_formdata, make_remote_request_raw } from "@backend/manager/proxy_manager";
 import { response_builder } from "@backend/response_builder";
-import type { File } from "buffer";
 import { BASE_DOMAIN, IS_PROD } from "@backend/cors";
-
-const AUTH_CODE_DEFAULT_TTL: number = 24 * 60 * 60; // 1 day
-const AUTH_CODE_APP_TTL: number = 7 * 24 * 60 * 60; // 1 week
 
 export default class AccountController implements AbstractController {
     constructor() {}
 
-    private async account_upload_pfp(req: Bun.BunRequest<"/upload/pfp">) {
-        const user = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
-        if (!user) {
-            return new response_builder(400)
-                .set_message("error: token was invalid");
-        }
+    public static async account_me(cookie: string | undefined | null): Promise<Response | undefined> {
+        if (!cookie)
+            return undefined;
 
-        const data = await req.formData();
-        const image_file = data.get("image") as File | null;
-        if (!image_file)
-            return new response_builder(400)
-                .set_message("error: no image given");
-
-        if (!(await save_pfp(user.uuid, image_file)))
-            return new response_builder(400)
-                .set_message("error: the image was invalid");
-
-        return new response_builder();
+        return await make_remote_request_raw("GET", "backtrace-network", "/account/me",
+            undefined, { cookie });
     }
 
-    private async account_update(req: Bun.BunRequest<"/update">) {
-        const user = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
-        if (!user) {
-            return new response_builder(400)
-                .set_message("error: token was invalid");
-        }
+    private static format_cookie(cookie: string | undefined | null): string | undefined | null {
+        if (cookie) {
+            if (IS_PROD && !/;\s*Secure\b/i.test(cookie))
+                cookie += "; Secure";
 
-        const body = await get_body<{ company: string, location: string, website: string, description: string, links: { egg_inc: { value: string, display: boolean } } }>(req);
-        if (body.company)
-            user.company = body.company;
-        if (body.location)
-            user.location = body.location;
-        if (body.website)
-            user.website = body.website;
-        if (body.description)
-            user.description = body.description;
-
-        if (body.links) {
-            if (!user.links)
-                user.links = {};
-
-            if (body.links.egg_inc) {
-                user.links["egg_inc"] = {
-                    value: body.links.egg_inc.value,
-                    display: body.links.egg_inc.display
-                };
+            if (/;\s*Domain=/i.test(cookie)) {
+                cookie = cookie.replace(
+                    /;\s*Domain=[^;]+/i,
+                    `; Domain=.${BASE_DOMAIN}`
+                );
+            } else {
+                cookie += `; Domain=.${BASE_DOMAIN}`;
             }
         }
 
-        if (!(await save_user(user))) {
-            return new response_builder(500)
-                .set_message("error: failed to save user");
-        }
+        return cookie;
+    }
 
-        return new response_builder();
+    private async account_upload_pfp(req: Bun.BunRequest<"/upload/pfp">) {
+        const cookie = req.headers.get("cookie") ?? "";
+        const result = await make_remote_request_formdata("POST", "backtrace-network", "/account/pfp",
+            await req.formData(), { cookie });
+
+        if (!result)
+            return new response_builder(500)
+                .set_message("error: remote server unreachable");
+
+        const result_body = await result.json() as MakeFieldsOptional<{ message: string, error: boolean, payload: boolean }>;
+
+        return new response_builder(result.status)
+            .set_message(result_body.message ?? "")
+            .set_payload(result_body.payload ?? false);
+    }
+
+    private async account_update(req: Bun.BunRequest<"/update">) {
+        const cookie = req.headers.get("cookie") ?? "";
+        const result = await make_remote_request_raw("POST", "backtrace-network", "/account/update",
+            (await req.json()), { cookie });
+
+        if (!result)
+            return new response_builder(500)
+                .set_message("error: remote server unreachable");
+
+        const result_body = await result.json() as MakeFieldsOptional<{ message: string, error: boolean, payload: boolean }>;
+
+        return new response_builder(result.status)
+            .set_message(result_body.message ?? "")
+            .set_payload(result_body.payload ?? false);
     }
 
     private async account_check_token(req: Bun.BunRequest<"/check/token">) {
-        const body = await get_body<{ token: string }>(req);
+        let cookie = req.headers.get("cookie");
+        const result = await make_remote_request_raw("POST", "backtrace-network", "/auth/verify",
+            { token: get_token_from_cookie(cookie) });
 
-        const jwt_manager = JWTManager.get_instance();
+        if (!result)
+            return new response_builder(500)
+                .set_message("error: remote server unreachable");
 
-        return new response_builder()
-            .set_payload({ valid: await jwt_manager.check_token(body.token!) });
+        const result_body = await result.json() as MakeFieldsOptional<{ message: string, error: boolean, payload: boolean }>;
+
+        return new response_builder(result.status)
+            .set_message(result_body.message ?? "")
+            .set_payload({ valid: result_body.payload ?? false });
     }
 
     private async account_check_permissions(req: Bun.BunRequest<"/check/permissions">) {
         const body = await get_body<{ permissions: number }>(req);
-        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
-        if (!result) {
-            return new response_builder(400)
-                .set_message("error: token was invalid");
-        }
 
-        return new response_builder()
-            .set_payload({ has_permissions: check_permissions(result.permissions, body.permissions || 0) });
+        const cookie = req.headers.get("cookie") ?? "";
+
+        const result = await make_remote_request_raw("POST", "backtrace-network", "/auth/permissions/verify",
+            { permissions: body.permissions || 0 }, { cookie });
+
+        if (!result)
+            return new response_builder(500)
+                .set_message("error: remote server unreachable");
+
+        const result_body = await result.json() as MakeFieldsOptional<{ message: string, error: boolean, payload: boolean }>;
+
+        return new response_builder(result.status)
+            .set_message(result_body.message ?? "")
+            .set_payload({ has_permissions: result_body.payload ?? false });
     }
 
     private async account_public_me(req: Bun.BunRequest<"/public/me">) {
-        const result = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
-        if (!result) {
-            return new response_builder(400)
-                .set_message("error: token was invalid");
-        }
+        const result = await AccountController.account_me(req.headers.get("cookie"));
 
-        if (result.description && result.description.length > 255) {
-            return new response_builder(400)
-                .set_message("error: description too long");
-        }
+        if (!result)
+            return new response_builder(500)
+                .set_message("error: remote server unreachable");
 
-        return new response_builder()
-            .set_payload({ user: {
-                username: result.username,
-                uuid: result.uuid,
-                permissions: result.permissions,
-                created_at: result.created_at,
-                description: result.description,
-                website: result.website,
-                location: result.location,
-                company: result.company,
-                links: result.links
-             } });
+        const result_body = await result.json() as MakeFieldsOptional<{ message: string, error: boolean, payload: boolean }>;
+
+        return new response_builder(result.status)
+            .set_message(result_body.message ?? "")
+            .set_payload({ user: result_body.payload });
     }
 
     private async account_public_user(req: Bun.BunRequest<"/public/:uuid">) {
@@ -124,11 +122,13 @@ export default class AccountController implements AbstractController {
                 .set_message("error: uuid was invalid");
         }
 
-        const user = await get_user_from_uuid(uuid);
-        if (!user) {
-            return new response_builder(400)
-                .set_message("error: user not found");
-        }
+        const result = await make_remote_request_raw("GET", "backtrace-network", `/account/${uuid}`);
+        if (!result)
+            return new response_builder(500)
+                .set_message("error: remote server unreachable");
+
+        const result_body = await result.json();
+        const user = result_body.payload as user_t;
 
         const anime_counters = {
             0: 0,
@@ -161,74 +161,86 @@ export default class AccountController implements AbstractController {
             }
         }
 
-        const links = user.links ? Object.fromEntries(Object.entries(user.links).filter(([k, v]) => v.display)) : {};
+        user.links = user.links ? Object.fromEntries(Object.entries(user.links).filter(([k, v]) => v.display)) : {};
 
         return new response_builder()
-            .set_payload({ user: {
-                username: user.username,
-                uuid: user.uuid,
-                permissions: user.permissions,
-                created_at: user.created_at,
-                description: user.description,
-                website: user.website,
-                location: user.location,
-                company: user.company,
-                anime_counters, manga_counters,
-                links
-            } });
+            .set_message(result_body.message ?? "")
+            .set_payload({ user: { ...user, anime_counters, manga_counters } });
     }
+
 
     private async account_login(req: Bun.BunRequest<"/login">) {
         const body = await get_body<{ username: string, password: string }>(req);
-        const token = await login_user(body.username || "", body.password || "", AUTH_CODE_DEFAULT_TTL);
 
-        if (!token) {
-            return new response_builder(400)
-                .set_message("error: username or password are invalid");
-        }
+        const result = await make_remote_request_raw("POST", "backtrace-network", "/auth/login", {
+            username: body.username || "", password: body.password || ""
+        });
 
-        const cookie = [ `token=${token}`, "HttpOnly", "Path=/", "SameSite=Lax", `Domain=.${BASE_DOMAIN}`, `Max-Age=${AUTH_CODE_DEFAULT_TTL}`, ...(IS_PROD ? ["Secure"] : [])].join("; ");
-        return new response_builder()
+        if (!result)
+            return new response_builder(500)
+                .set_message("error: remote server unreachable");
+
+        const result_body = await result.json() as MakeFieldsOptional<{ message: string, error: boolean, payload: boolean }>;
+
+        let cookie = AccountController.format_cookie(result.headers.get("set-cookie")) ?? undefined;
+
+        return new response_builder(result.status)
             .set_cookie(cookie)
-            .set_payload({ token });
+            .set_message(result_body.message ?? "");
     }
 
     private async account_auth_code(req: Bun.BunRequest<"/auth/code">) {
-        const user = await get_user_from_token(get_token_from_cookie(req.headers.get("cookie")));
-        if (!user) {
-            return new response_builder(401)
-                .set_message("error: token was invalid");
-        }
+        const cookie = req.headers.get("cookie") ?? "";
 
-        return new response_builder()
-            .set_payload({ code: create_auth_code(user.uuid) });
+        const result = await make_remote_request_raw("POST", "backtrace-network", "/auth/code", undefined, { cookie });
+
+        if (!result)
+            return new response_builder(500)
+                .set_message("error: remote server unreachable");
+
+        const result_body = await result.json() as MakeFieldsOptional<{ message: string, error: boolean, payload: boolean }>;
+
+        return new response_builder(result.status)
+            .set_message(result_body.message ?? "")
+            .set_payload({ code: result_body.payload ?? undefined });
     }
 
     private async account_auth_exchange(req: Bun.BunRequest<"/auth/exchange">) {
-        const body = await get_body<{ code: string }>(req).catch(() => undefined);
-        const token = body?.code ? await exchange_auth_code(body.code, AUTH_CODE_APP_TTL) : undefined;
+        const body = await get_body<{ code: string }>(req);
+        const result = await make_remote_request_raw("POST", "backtrace-network", "/auth/exchange", { code: body.code ?? "" });
 
-        if (!token) {
-            return new response_builder(400)
-                .set_message("error: code was invalid");
-        }
+        if (!result)
+            return new response_builder(500)
+                .set_message("error: remote server unreachable");
 
-        return new response_builder()
-            .set_cookie(`token=${token}; HttpOnly; Secure; SameSite=Lax; Domain=.cactoes.xyz; Path=/; Max-Age=${AUTH_CODE_APP_TTL}`)
-            .set_payload({ token });
+        const result_body = await result.json() as MakeFieldsOptional<{ message: string, error: boolean, payload: boolean }>;
+
+        let cookie = AccountController.format_cookie(result.headers.get("set-cookie")) ?? undefined;
+
+        return new response_builder(result.status)
+            .set_cookie(cookie)
+            .set_message(result_body.message ?? "")
+            .set_payload({ code: result_body.payload ?? undefined });
     }
 
     private async account_register(req: Bun.BunRequest<"/register">) {
         const body = await get_body<{ username: string, password: string, key: string }>(req);
-        const token = await register_user(body.username || "", body.password || "", body.key || "", AUTH_CODE_DEFAULT_TTL);
 
-        if (!token) {
-            return new response_builder(400)
-                .set_message("error: username, password or key are invalid");
-        }
+        const result = await make_remote_request_raw("POST", "backtrace-network", "/account/register",
+            { username: body.username || "", password: body.password || "", key: body.key || "" });
 
-        return new response_builder()
-            .set_payload({ token });
+        if (!result)
+            return new response_builder(500)
+                .set_message("error: remote server unreachable");
+
+        const result_body = await result.json() as MakeFieldsOptional<{ message: string, error: boolean, payload: boolean }>;
+
+        let cookie = AccountController.format_cookie(result.headers.get("set-cookie")) ?? undefined;
+
+        return new response_builder(result.status)
+            .set_cookie(cookie)
+            .set_message(result_body.message ?? "")
+            .set_payload(result_body.payload ?? false);
     }
 
     public create_router(subdomain?: string): BunRouter {

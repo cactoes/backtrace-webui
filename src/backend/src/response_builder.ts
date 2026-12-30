@@ -28,8 +28,9 @@ export class response_builder<T extends Object | Array<any>> {
     /**
      * @brief   appends a Set-Cookie header (multiple cookies supported)
      */
-    public set_cookie(value: string): response_builder<T> {
-        this.headers.append("Set-Cookie", value);
+    public set_cookie(value: string | undefined): response_builder<T> {
+        if (value)
+            this.headers.append("Set-Cookie", value);
         return this;
     }
 
