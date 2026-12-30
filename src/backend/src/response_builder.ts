@@ -11,6 +11,7 @@ export class response_builder<T extends Object | Array<any>> {
     private body = { "message": "", "error": false, payload: {} };
     private headers: Headers = new Headers({
         "Content-Type": "application/json",
+        "Cache-Control": "private, no-store",
     });
 
     /**

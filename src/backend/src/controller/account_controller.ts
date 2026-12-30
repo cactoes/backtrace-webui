@@ -4,6 +4,23 @@ import { get_token_from_cookie, check_permissions, permissions_t } from "@backen
 import { make_remote_request, make_remote_request_formdata, make_remote_request_raw } from "@backend/manager/proxy_manager";
 import { response_builder } from "@backend/response_builder";
 import { BASE_DOMAIN, IS_PROD } from "@backend/cors";
+import { CachedStore } from "@backend/cache";
+import { sha256 } from "@backend/hash";
+import { invalidate_pfp_cache } from "./filecontroller";
+
+const ACCOUNT_ME_CACHE_TTL_MS = 15_000;
+
+interface cached_account_me_t {
+    status: number;
+    text: string;
+}
+
+const account_me_cache = new CachedStore<cached_account_me_t>(1000);
+
+function account_cache_key(cookie: string): string {
+    const token = get_token_from_cookie(cookie);
+    return `account-me:${sha256(token || cookie)}`;
+}
 
 export default class AccountController implements AbstractController {
     constructor() {}
@@ -12,8 +29,36 @@ export default class AccountController implements AbstractController {
         if (!cookie)
             return undefined;
 
-        return await make_remote_request_raw("GET", "backtrace-network", "/account/me",
-            undefined, { cookie });
+        const cached = await account_me_cache.get_or_set(account_cache_key(cookie), ACCOUNT_ME_CACHE_TTL_MS, async () => {
+            const result = await make_remote_request_raw("GET", "backtrace-network", "/account/me",
+                undefined, { cookie });
+
+            if (!result)
+                return undefined;
+
+            return {
+                status: result.status,
+                text: await result.text(),
+            };
+        });
+
+        if (!cached)
+            return undefined;
+
+        return new Response(cached.text, {
+            status: cached.status,
+            headers: {
+                "Content-Type": "application/json",
+                "Cache-Control": "private, no-store",
+            },
+        });
+    }
+
+    public static invalidate_account_cache(cookie: string | undefined | null): void {
+        if (cookie)
+            account_me_cache.delete(account_cache_key(cookie));
+        else
+            account_me_cache.clear();
     }
 
     private static format_cookie(cookie: string | undefined | null): string | undefined | null {
@@ -43,6 +88,8 @@ export default class AccountController implements AbstractController {
             return new response_builder(500)
                 .set_message("error: remote server unreachable");
 
+        invalidate_pfp_cache();
+
         const result_body = await result.json() as MakeFieldsOptional<{ message: string, error: boolean, payload: boolean }>;
 
         return new response_builder(result.status)
@@ -58,6 +105,8 @@ export default class AccountController implements AbstractController {
         if (!result)
             return new response_builder(500)
                 .set_message("error: remote server unreachable");
+
+        AccountController.invalidate_account_cache(cookie);
 
         const result_body = await result.json() as MakeFieldsOptional<{ message: string, error: boolean, payload: boolean }>;
 
@@ -184,6 +233,8 @@ export default class AccountController implements AbstractController {
 
         let cookie = AccountController.format_cookie(result.headers.get("set-cookie")) ?? undefined;
 
+        AccountController.invalidate_account_cache(result.headers.get("set-cookie"));
+
         return new response_builder(result.status)
             .set_cookie(cookie)
             .set_message(result_body.message ?? "");
@@ -217,6 +268,8 @@ export default class AccountController implements AbstractController {
 
         let cookie = AccountController.format_cookie(result.headers.get("set-cookie")) ?? undefined;
 
+        AccountController.invalidate_account_cache(result.headers.get("set-cookie"));
+
         return new response_builder(result.status)
             .set_cookie(cookie)
             .set_message(result_body.message ?? "")
@@ -236,6 +289,8 @@ export default class AccountController implements AbstractController {
         const result_body = await result.json() as MakeFieldsOptional<{ message: string, error: boolean, payload: boolean }>;
 
         let cookie = AccountController.format_cookie(result.headers.get("set-cookie")) ?? undefined;
+
+        AccountController.invalidate_account_cache(result.headers.get("set-cookie"));
 
         return new response_builder(result.status)
             .set_cookie(cookie)

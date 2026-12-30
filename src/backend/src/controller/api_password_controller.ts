@@ -91,6 +91,8 @@ export default class PasswordController implements AbstractController {
 
         save_file_and_unlock("users", release_users, users);
 
+        AccountController.invalidate_account_cache(req.headers.get("cookie"));
+
         return new response_builder(200)
             .set_message("created account");
     }

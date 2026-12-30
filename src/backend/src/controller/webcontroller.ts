@@ -1,5 +1,6 @@
 import { check_permissions, get_token_from_cookie, permissions_t } from "@backend/manager/account_manager";
 import { resolve_web_file } from "@backend/manager/data_manager";
+import { matches_etag } from "@backend/cache";
 import { BunRouter } from "@backend/server";
 import AbstractController from "./abstract_controller";
 import AccountController from "./account_controller";
@@ -45,19 +46,33 @@ export default class WebController implements AbstractController {
         return check_permissions(user_permissions, page.required_permissions);
     }
 
-    private async home(_: Bun.BunRequest<"/">): Promise<Response> {
-        const [ file, meta ] = (await resolve_web_file("index.html"))!;
-        return new Response(file as BodyInit, { headers: { ...meta } });
+    private async respond_file(req: Request, fullname: string, status: number = 200): Promise<Response> {
+        const file_data = await resolve_web_file(fullname);
+
+        if (!file_data)
+            return new Response("file not found or filetype not supported", { status: 404 });
+
+        const [ file, meta ] = file_data;
+
+        if (matches_etag(req.headers.get("if-none-match"), meta["ETag"]))
+            return new Response(null, {
+                status: 304,
+                headers: { "ETag": meta["ETag"], "Cache-Control": meta["Cache-Control"] }
+            });
+
+        return new Response(file as BodyInit, { status, headers: { ...meta } });
     }
 
-    private async 404(_: Bun.BunRequest<"/404">): Promise<Response> {
-        const [ file, meta ] = (await resolve_web_file("404.html"))!;
-        return new Response(file as BodyInit, { status: 404, headers: { ...meta } });
+    private async home(req: Bun.BunRequest<"/">): Promise<Response> {
+        return this.respond_file(req, "index.html");
     }
 
-    private async unauthorized(_: Bun.BunRequest<"/unauthorized">): Promise<Response> {
-        const [ file, meta ] = (await resolve_web_file("unauthorized.html"))!;
-        return new Response(file as BodyInit, { status: 403, headers: { ...meta } });
+    private async 404(req: Bun.BunRequest<"/404">): Promise<Response> {
+        return this.respond_file(req, "404.html", 404);
+    }
+
+    private async unauthorized(req: Bun.BunRequest<"/unauthorized">): Promise<Response> {
+        return this.respond_file(req, "unauthorized.html", 403);
     }
 
     private async page(req: Bun.BunRequest<"/:page">): Promise<Response> {
@@ -75,16 +90,14 @@ export default class WebController implements AbstractController {
         if (!this.check_page_permissions(req.params.page, user_permissions))
             return Response.redirect("/unauthorized");
 
-        const [ file, meta ] = (await resolve_web_file(`${req.params.page}.html`))!;
-        return new Response(file as BodyInit, { headers: { ...meta } });
+        return this.respond_file(req, `${req.params.page}.html`);
     }
 
     private async product(req: Bun.BunRequest<"/product/:page">): Promise<Response> {
         if (!this.is_valid_product(req.params.page))
             return Response.redirect("/404");
 
-        const [ file, meta ] = (await resolve_web_file(`product_${req.params.page}.html`))!;
-        return new Response(file as BodyInit, { headers: { ...meta } });
+        return this.respond_file(req, `product_${req.params.page}.html`);
     }
 
     private async page_backup(req: Bun.BunRequest<"/:page/*">): Promise<Response> {
@@ -101,8 +114,7 @@ export default class WebController implements AbstractController {
         if (!this.check_page_permissions(req.params.page, user_permissions))
             return Response.redirect("/unauthorized");
 
-        const [ file, meta ] = (await resolve_web_file(`${req.params.page}.html`))!;
-        return new Response(file as BodyInit, { headers: { ...meta } });
+        return this.respond_file(req, `${req.params.page}.html`);
     }
 
     public create_router(subdomain?: string): BunRouter {

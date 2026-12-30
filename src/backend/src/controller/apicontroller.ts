@@ -3,8 +3,17 @@ import { get_file_with_lock } from "@backend/manager/data_manager";
 import { get_all_server_details, probe_remote, make_remote_request, get_server_details, make_remote_request_raw } from "@backend/manager/proxy_manager";
 import { response_builder } from "@backend/response_builder";
 import { BunRouter, get_body } from "@backend/server";
+import { CachedStore } from "@backend/cache";
 import AbstractController from "./abstract_controller";
 import AccountController from "./account_controller";
+
+const SERVICES_CACHE_TTL_MS = 30_000;
+const VERSION_CACHE_TTL_MS = 60_000;
+const SHOWS_CACHE_TTL_MS = 5 * 60_000;
+
+const services_cache = new CachedStore<[string, [boolean, string]][]>(4);
+const version_cache = new CachedStore<{ ui: string; api: string; proxy: { [k: string]: string } }>(4);
+const shows_cache = new CachedStore<{ [key: string]: video_meta_entry_t }>(4);
 
 export default class ApiController implements AbstractController {
     constructor() {}
@@ -119,43 +128,47 @@ export default class ApiController implements AbstractController {
             .set_payload(data_out);
     }
 
-    private async services_list(req: Bun.BunRequest<"/services/list">) {
-        const account_result = await AccountController.account_me(req.headers.get("cookie"));
-        if (!account_result) {
-            return new response_builder(401)
-                .set_message("error: token was invalid");
-        }
+    private async services_list(_: Bun.BunRequest<"/services/list">) {
+        const result_servers = await services_cache.get_or_set("services/list", SERVICES_CACHE_TTL_MS, async () => {
+            const details = await get_all_server_details();
+            const server_ids = Object.keys(details);
 
-        const details = await get_all_server_details();
-
-        const result_servers: [string, [boolean, string]][] = [];
-
-        for (const server_id of Object.keys(details))
-            result_servers.push([server_id, await probe_remote(server_id)]);
+            return await Promise.all(server_ids.map(async server_id =>
+                [server_id, await probe_remote(server_id)] as [string, [boolean, string]]
+            ));
+        });
 
         return new response_builder()
-            .set_payload(result_servers);
+            .set_payload(result_servers ?? []);
     }
 
     private async version(_: Bun.BunRequest<"/version">) {
-        const proxy_servers = await get_all_server_details();
+        const version = await version_cache.get_or_set("version", VERSION_CACHE_TTL_MS, async () => {
+            const proxy_servers = await get_all_server_details();
+            const server_names = Object.keys(proxy_servers);
 
-        const results: { [k: string]: string } = {};
+            const results: { [k: string]: string } = {};
 
-        for (const server_name of Object.keys(proxy_servers)) {
-            const result = await make_remote_request<{ message: string, success: boolean, data: { version: string } }>("GET", server_name, "/");
-            results[server_name] = result?.data?.version || "0.0.0";
-        }
+            const remote_versions = await Promise.all(server_names.map(async server_name => {
+                const result = await make_remote_request<{ message: string, success: boolean, data: { version: string } }>("GET", server_name, "/");
+                return [server_name, result?.data?.version || "0.0.0"] as [string, string];
+            }));
 
-        const [ file, release ] = await get_file_with_lock<config_file_t>("config");
-        release();
+            for (const [server_name, server_version] of remote_versions)
+                results[server_name] = server_version;
 
-        return new response_builder()
-            .set_payload({
+            const [ file, release ] = await get_file_with_lock<config_file_t>("config");
+            release();
+
+            return {
                 ui: file.version.ui,
                 api: file.version.api,
                 proxy: results
-            });
+            };
+        });
+
+        return new response_builder()
+            .set_payload(version ?? { ui: "0.0.0", api: "0.0.0", proxy: {} });
     }
 
     private async all_shows(req: Bun.BunRequest<"/shows">) {
@@ -172,15 +185,22 @@ export default class ApiController implements AbstractController {
                 .set_message("error: unauthorized");
         }
 
-        const data = await make_remote_request<{ message: string, success: boolean, data: { [key: string]: video_meta_entry_t } }>("GET", "toga", "/meta");
-        
+        const data = await shows_cache.get_or_set("shows", SHOWS_CACHE_TTL_MS, async () => {
+            const response = await make_remote_request<{ message: string, success: boolean, data: { [key: string]: video_meta_entry_t } }>("GET", "toga", "/meta");
+
+            if (!response || !response.data)
+                return undefined;
+
+            return response.data;
+        });
+
         if (!data) {
             return new response_builder(500)
                 .set_message("error: remote server not found or unreachable");
         }
 
         return new response_builder()
-            .set_payload(data.data!);
+            .set_payload(data);
     }
 
     private async video(req: Bun.BunRequest<"/video/*">) {
@@ -241,10 +261,14 @@ export default class ApiController implements AbstractController {
         const url = new URL(req.url);
         const target_file_name = (url.pathname.slice("/api/subs".length));
         const data = await make_remote_request_raw<Response>("GET", "toga", "/subs" + target_file_name);
-        
+
+        const outHeaders = new Headers(data!.headers);
+        outHeaders.set("Cache-Control", "private, no-store");
+        outHeaders.set("Pragma", "no-cache");
+
         return new Response(data!.body, {
             status: data!.status,
-            headers: data!.headers
+            headers: outHeaders
         });
     }
 
