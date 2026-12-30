@@ -1,8 +1,20 @@
 import { util, component } from "./global.js";
 
 async function main(): Promise<void> {
-    util.check_logged_in().then(r => (!r && (window.location.href = "/login")));
-    component.set_pfp();
+    util.check_logged_in().then(is_logged_in => {
+        const login_button = document.getElementById("login");
+        const home_button = document.getElementById("home");
+        if (is_logged_in) {
+            if (login_button)
+                login_button.style.display = "none";
+            
+        } else {
+            login_button?.addEventListener("click", () => window.location.href = "/login");
+            if (home_button)
+                home_button.style.display = "none";
+        }
+    });
+
     component.set_version();
     component.set_clock();
 
